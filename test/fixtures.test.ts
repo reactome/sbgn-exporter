@@ -6,7 +6,8 @@
 // 2. Every byte outside the declared kinds is Java's: Java's answer is rewritten by the
 //    declared differences the comparison found, and nothing else (its glyphs and arcs put
 //    in our order, D1; `stoichiometry` written `cardinality`, D3; an arc's points
-//    replaced by ours where they are a declared difference, D2, D5, D6), and must then be
+//    replaced by ours where they are a declared difference, D2, D5, D6; an id Java
+//    repeats given ours where our same block has it, D7), and must then be
 //    our text exactly: declaration, indentation, attribute order, escapes and numbers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,7 +68,8 @@ function pointLines(block: string): string[] {
 /**
  * Java's answer rewritten by the declared differences found, and nothing else: our order
  * (D1), cardinality (D3), and our points where a points difference is declared (D2, D5,
- * D6). Differences of any other kind are left as Java wrote them.
+ * D6), and D7's ids where our same block has them. Differences of any other kind are left
+ * as Java wrote them.
  */
 function rewritten(ours: string, java: string, differences: readonly Difference[]): string {
   const our = blocks(ours);
@@ -78,10 +80,16 @@ function rewritten(ours: string, java: string, differences: readonly Difference[
       .map((d) => d.id)
   );
   const d3 = differences.some((d) => d.kind === 'D3');
+  const d7 = differences.filter((d) => d.kind === 'D7');
   const ordered = our.blocks.map(({ id, text: ourBlock }) => {
     let block = theirs.get(id) ?? '';
     if (d3 && id.startsWith('arc_')) {
       block = block.replaceAll('<glyph class="stoichiometry"', '<glyph class="cardinality"');
+    }
+    for (const { ours: renamed, java: javas } of d7) {
+      if (renamed !== undefined && javas !== undefined && ourBlock.includes(`"${renamed}"`)) {
+        block = block.replaceAll(`"${javas}"`, `"${renamed}"`);
+      }
     }
     if (declaredPoints.has(id)) {
       const lines = block.split('\n').filter((line) => !/^ {12}<(start|next|end) /.test(line));

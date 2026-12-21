@@ -15,10 +15,18 @@
  * arcs; a reaction with `isFadeOut` present, with its arcs. A left-out node's connectors
  * are not read, so one naming a missing edge is no error, as in Java.
  *
+ * **Ids Java would repeat (D7).** Java names a reaction's ports by its dbId alone, and a
+ * cardinality by the dbIds of its entity and reaction, so a reaction drawn twice on one
+ * diagram, or an entity drawn twice on one reaction, repeats them (#51). The first keeps
+ * Java's id; a later one that would repeat it takes its own layout ids as well:
+ * `reactionVertex_{dbId}_{id}.1` and `.2`, as its glyph's id, and
+ * `Stoichiometry_{entity dbId}_{type}_{reaction dbId}_{node id}_{edge id}`. A layout
+ * without such a repeat is written exactly as before.
+ *
  * **Refused** with an `SbgnLayoutError` naming the object: a written node's connector
  * naming no edge (Java's `NullPointerException`); what `geometry.ts` refuses; an arc
- * without points (Java writes it with none, which the schema refuses); a repeated id (Java
- * writes it); a label the width table cannot measure as Java does.
+ * without points (Java writes it with none, which the schema refuses); a repeated id that
+ * D7 does not rename (Java writes it); a label the width table cannot measure as Java does.
  */
 import { float32, type Float32 } from './java-float.ts';
 import {
@@ -133,6 +141,20 @@ function entityClass(renderableClass: string): EntityClass {
   return found === undefined ? 'unspecified entity' : found[1];
 }
 
+/**
+ * Java's ids for those it can repeat (D7): Java's own the first time, and the unique
+ * form given the times after.
+ */
+class RepeatableIds {
+  private readonly taken = new Set<string>();
+
+  name(javas: string, unique: string): SbgnId {
+    const repeated = this.taken.has(javas);
+    this.taken.add(javas);
+    return sbgnId(repeated ? unique : javas);
+  }
+}
+
 /** Numbers the units of information across the document, as Java's field does. */
 class UnitCounter {
   private next = 1;
@@ -187,13 +209,14 @@ interface ProcessGlyph {
   readonly output: SbgnId;
 }
 
-function processGlyph(edge: Edge): ProcessGlyph {
+function processGlyph(edge: Edge, ids: RepeatableIds): ProcessGlyph {
   const { box, ports } = processGeometry(edge);
-  const input = sbgnId(`reactionVertex_${String(edge.reactomeId)}.1`);
-  const output = sbgnId(`reactionVertex_${String(edge.reactomeId)}.2`);
+  const id = `reactionVertex_${String(edge.reactomeId)}_${String(edge.id)}`;
+  const input = ids.name(`reactionVertex_${String(edge.reactomeId)}.1`, `${id}.1`);
+  const output = ids.name(`reactionVertex_${String(edge.reactomeId)}.2`, `${id}.2`);
   const glyph: Glyph = {
     class: processClass(edge.reactionShape),
-    id: sbgnId(`reactionVertex_${String(edge.reactomeId)}_${String(edge.id)}`),
+    id: sbgnId(id),
     label: { text: edge.displayName },
     bbox: box,
     glyphs: [],
@@ -214,15 +237,14 @@ const ARC_CLASSES: Readonly<Record<ConnectorType, ArcClass>> = {
 };
 
 /** A participant's count drawn on its arc (D3: `cardinality`), if the layout draws one. */
-function cardinality(node: Node, connector: Connector, edge: Edge): Glyph[] {
+function cardinality(node: Node, connector: Connector, edge: Edge, ids: RepeatableIds): Glyph[] {
   const shape = connector.stoichiometry.shape;
   if (shape === undefined) return [];
+  const javas = `Stoichiometry_${String(node.reactomeId)}_${connector.type}_${String(edge.reactomeId)}`;
   return [
     {
       class: 'cardinality',
-      id: sbgnId(
-        `Stoichiometry_${String(node.reactomeId)}_${connector.type}_${String(edge.reactomeId)}`
-      ),
+      id: ids.name(javas, `${javas}_${String(node.id)}_${String(edge.id)}`),
       label: { text: String(connector.stoichiometry.value) },
       bbox: cornersBox(shape.a, shape.b),
       glyphs: [],
@@ -236,7 +258,8 @@ function arc(
   entity: SbgnId,
   connector: Connector,
   edge: Edge,
-  reaction: ProcessGlyph
+  reaction: ProcessGlyph,
+  ids: RepeatableIds
 ): Arc {
   const id = sbgnId(`arc_${String(node.id)}_${connector.type.toLowerCase()}_${String(edge.id)}`);
   const points = arcPoints(node, connector, edge);
@@ -257,7 +280,7 @@ function arc(
     class: ARC_CLASSES[connector.type],
     id,
     ...ends,
-    glyphs: cardinality(node, connector, edge),
+    glyphs: cardinality(node, connector, edge, ids),
     ...points,
   };
 }
@@ -302,6 +325,7 @@ export function convert(layout: DiagramLayout): SbgnDocument {
   // Java's map of edges by id: the last of a repeated id is the one found.
   const edges = new Map<number, Edge>(layout.edges.map((edge) => [edge.id, edge]));
   const counter = new UnitCounter();
+  const ids = new RepeatableIds();
 
   const compartments = layout.compartments.map(compartmentGlyph);
   const written = layout.nodes.filter(
@@ -310,7 +334,7 @@ export function convert(layout: DiagramLayout): SbgnDocument {
   const entities = written.map((node) => ({ node, glyph: entityGlyph(node, counter) }));
   const reactions = new Map<Edge, ProcessGlyph>();
   for (const edge of layout.edges) {
-    if (edge.isFadeOut === undefined) reactions.set(edge, processGlyph(edge));
+    if (edge.isFadeOut === undefined) reactions.set(edge, processGlyph(edge, ids));
   }
 
   const arcs: Arc[] = [];
@@ -324,7 +348,7 @@ export function convert(layout: DiagramLayout): SbgnDocument {
         );
       }
       const reaction = reactions.get(edge);
-      if (reaction !== undefined) arcs.push(arc(node, glyph.id, connector, edge, reaction));
+      if (reaction !== undefined) arcs.push(arc(node, glyph.id, connector, edge, reaction, ids));
     }
   }
 

@@ -144,6 +144,40 @@ test('D3: cardinality for stoichiometry is D3', () => {
   assert.equal(run(doc, java).status, 0);
 });
 
+test('D7: an id Java repeats, which ours writes in its unique form, is D7', () => {
+  // Java's own answer (fixtures/java/repeated-ids.sbgn) repeats a reaction's two ports and
+  // two cardinalities; ours renames the five repeats
+  const doc = ours('repeated-ids');
+  const java = text('java/repeated-ids.sbgn');
+  const differences = compareDocuments(doc, java, { layout: layout('repeated-ids') });
+  assert.deepEqual(
+    differences
+      .filter((d) => d.kind === 'D7')
+      .map((d) => `${d.ours ?? ''} ${d.java ?? ''}`)
+      .sort(),
+    [
+      'Stoichiometry_1001_INPUT_1004_14_2 Stoichiometry_1001_INPUT_1004',
+      'Stoichiometry_1001_INPUT_1004_15_1 Stoichiometry_1001_INPUT_1004',
+      'Stoichiometry_1003_OUTPUT_1004_16_2 Stoichiometry_1003_OUTPUT_1004',
+      'reactionVertex_1004_2.1 reactionVertex_1004.1',
+      'reactionVertex_1004_2.2 reactionVertex_1004.2',
+    ]
+  );
+  assert.ok(differences.every((d) => d.kind !== 'undeclared'));
+  const { status, out } = run(doc, java, layoutArg('repeated-ids'));
+  assert.equal(status, 0);
+  assert.match(out, /^D7: 5$/m);
+});
+
+test("an id in D7's form where Java's does not repeat it is undeclared", () => {
+  const java = ours('stoichiometry');
+  const doc = java.replaceAll('reactionVertex_1004.1', 'reactionVertex_1004_1.1');
+  const differences = compareDocuments(doc, java);
+  assert.ok(differences.length > 0);
+  assert.ok(differences.every((d) => d.kind === 'undeclared'));
+  assert.equal(run(doc, java).status, 1);
+});
+
 test('D4: a measured width is D4 only with --bulk', () => {
   const doc = ours('compartments');
   // the bulk file's widths, wider: "cytosol" 56 against Arial's 48 (research R3.3)

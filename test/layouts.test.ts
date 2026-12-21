@@ -9,6 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { compareDocuments } from '../ci/compare.ts';
 import { toSbgn } from '../src/index.ts';
 import { readLayout, type DiagramLayout } from '../src/layout.ts';
 import { ShapeBounds } from '../src/geometry.ts';
@@ -46,8 +47,19 @@ for (const name of names) {
     const ours = toSbgn(layout(name));
     const java = text(`java/${name}.sbgn`);
     assert.ok(ids(java).length > 0);
-    // D3 renames a class, not an id; nothing else changes which ids are written
-    assert.deepEqual(ids(ours), ids(java));
+    // D3 renames a class, not an id; D7 renames an id Java repeats, which given back
+    // Java's is Java's list; nothing else changes which ids are written
+    const renamed = new Map(
+      compareDocuments(ours, java)
+        .filter((d) => d.kind === 'D7')
+        .map((d) => [d.ours, d.java])
+    );
+    assert.deepEqual(
+      ids(ours)
+        .map((id) => renamed.get(id) ?? id)
+        .sort(),
+      ids(java)
+    );
   });
 }
 
@@ -139,6 +151,18 @@ const exercises: Record<string, (l: DiagramLayout) => void> = {
   },
   'reaction-layout': (l) => {
     assert.deepEqual(l, readLayout(JSON.parse(text('read-layout/reaction.json'))));
+  },
+  // D7: a reaction drawn twice (its ports' ids repeat in Java's), and an entity drawn
+  // twice with a count, on one reaction (its cardinality's id repeats in Java's)
+  'repeated-ids': (l) => {
+    const reactions = l.edges.map((e) => e.reactomeId);
+    assert.ok(reactions.length > new Set(reactions).size);
+    const counts = l.nodes.flatMap((n) =>
+      n.connectors
+        .filter((c) => c.stoichiometry.shape !== undefined)
+        .map((c) => `${String(n.reactomeId)} ${c.type} ${String(c.edgeId)}`)
+    );
+    assert.ok(counts.length > new Set(counts).size);
   },
   'reaction-shapes': (l) => {
     const shapes = l.edges.map((e) => `${e.reactionShape.type}${e.reactionShape.s ?? ''}`);

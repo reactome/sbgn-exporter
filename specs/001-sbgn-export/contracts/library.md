@@ -19,10 +19,10 @@ const name: string = sbgnFileName('R-HSA-69615'); // 'R-HSA-69615.sbgn'
 - **Errors:** `SbgnLayoutError` (exported) for a layout it cannot convert: a connector
   of a written node naming a missing edge; an edge none of whose segments touches its shape (Java's index
   out of bounds); an INPUT or OUTPUT without segments of its own on an empty or missing
-  backbone (Java's index out of bounds or null); an arc without points; a repeated id; a
+  backbone (Java's index out of bounds or null); an arc without points; a repeated id that D7 does not rename; a
   label with a character XML 1.0 cannot hold; a field of the wrong type.
-  Its message names the object's ids. The caller answers it as Java answers a failed
-  conversion: a 500.
+  Its message names the object's ids. The caller decides how to answer it (the website's
+  content service: its spec 015).
 - **`sbgnFileName(stableId: string): string`**: `{stableId}.sbgn`; throws on a value that is
   not a stable id.
 - **`SBGN_MEDIA_TYPE`**: `application/sbgn+xml;charset=UTF-8`, the content type Java sends.
