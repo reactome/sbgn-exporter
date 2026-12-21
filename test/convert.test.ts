@@ -290,7 +290,7 @@ test('a left-out node, reaction or connector writes nothing, and is not read', (
 interface RawLayout {
   compartments: { displayName: string; reactomeId?: unknown }[];
   nodes: { id: number; connectors: { edgeId: number }[] }[];
-  edges: { segments?: unknown }[];
+  edges: { segments?: unknown; reactomeId?: unknown }[];
 }
 
 function raw(path: string): RawLayout {
@@ -336,6 +336,62 @@ test('a repeated id is refused (Java writes it twice)', () => {
   const layout = raw(FIXTURES.classes);
   layout.nodes.push(structuredClone(at(layout.nodes, 1)));
   refused(layout, /^Diagram layout R-HSA-0: the id entityVertex_\d+_11 would be written twice$/);
+});
+
+/** Every id in a document, its child glyphs' and ports' too. */
+function allIds(document: SbgnDocument): string[] {
+  const of = (g: Glyph): string[] => [
+    g.id,
+    ...g.ports.map((port) => port.id),
+    ...g.glyphs.flatMap(of),
+  ];
+  return [
+    ...document.glyphs.flatMap(of),
+    ...document.arcs.flatMap((a) => [a.id, ...a.glyphs.flatMap(of)]),
+  ];
+}
+
+function arcById(document: SbgnDocument, id: string): Arc {
+  const found = document.arcs.find((a) => a.id === id);
+  assert.ok(found !== undefined, id);
+  return found;
+}
+
+test("a reaction drawn twice: the second's ports take its own id (D7), where Java's repeat", () => {
+  // edge 51 made a second drawing of edge 50's reaction
+  const layout = raw(FIXTURES.classes);
+  at(layout.edges, 1).reactomeId = at(layout.edges, 0).reactomeId;
+  const document = convert(readLayout(layout));
+  const ports = (id: string): string[] =>
+    (document.glyphs.find((g) => g.id === id)?.ports ?? []).map((port) => port.id);
+  assert.deepEqual(ports('reactionVertex_7024_50'), [
+    'reactionVertex_7024.1',
+    'reactionVertex_7024.2',
+  ]);
+  assert.deepEqual(ports('reactionVertex_7024_51'), [
+    'reactionVertex_7024_51.1',
+    'reactionVertex_7024_51.2',
+  ]);
+  // each drawing's arcs meet its own ports
+  assert.equal(arcById(document, 'arc_10_input_50').target, 'reactionVertex_7024.1');
+  assert.equal(arcById(document, 'arc_13_input_51').target, 'reactionVertex_7024_51.1');
+  assert.equal(arcById(document, 'arc_14_output_51').source, 'reactionVertex_7024_51.2');
+  const ids = allIds(document);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('an entity drawn twice on one reaction: the second cardinality takes its layout ids (D7)', () => {
+  // node 30 a second drawing of node 10, an INPUT of edge 50 with a cardinality of 2
+  const layout = raw(FIXTURES.classes);
+  const again = structuredClone(at(layout.nodes, 0));
+  again.id = 30;
+  layout.nodes.push(again);
+  const document = convert(readLayout(layout));
+  const cardinalities = (id: string): string[] => arcById(document, id).glyphs.map((g) => g.id);
+  assert.deepEqual(cardinalities('arc_10_input_50'), ['Stoichiometry_7003_INPUT_7024']);
+  assert.deepEqual(cardinalities('arc_30_input_50'), ['Stoichiometry_7003_INPUT_7024_30_50']);
+  const ids = allIds(document);
+  assert.equal(new Set(ids).size, ids.length);
 });
 
 test("what geometry refuses, Java's exceptions, is refused", () => {

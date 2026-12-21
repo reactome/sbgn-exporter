@@ -10,7 +10,7 @@ or, with two folders, their `.sbgn` files compared by name and `--layout` a fold
 - **Compares** class, label text, label box, box, compartment order, ports, source,
   target, child glyphs and points, each attribute value as the string written, never as a
   number (FR-005).
-- **Gives each difference a kind:** D1 to D6 (data-model.md) when the declared difference
+- **Gives each difference a kind:** D1 to D7 (data-model.md) when the declared difference
   explains it, `undeclared` otherwise.
   - **Points:** declared (D2, D5, D6) only with `--layout`, and only if Java's points are
     exactly one of Java's possible readings recomputed from the layout and ours exactly the
@@ -24,6 +24,10 @@ or, with two folders, their `.sbgn` files compared by name and `--layout` a fold
     Without it, a width difference is `undeclared`.
   - **In bulk mode** everything else is still checked: the names and list of files (when
     comparing archives or folders), classes, ids, labels, boxes and points.
+- **Ids Java repeats (D7):** one of ours in D7's unique form (`reactionVertex_{dbId}_{id}.1`
+  or `.2`, `Stoichiometry_…_{node id}_{edge id}`) is D7 only when Java's document holds the
+  id it stands for more than once; it is then compared as that id, and so are the arcs'
+  sources and targets that name it. Anywhere else it is a missing or extra id.
 - **Missing or extra ids** are `undeclared`.
 - **Output:** a count per kind and, for each undeclared difference, the id, the field and
   both values, never a label's text in full (labels are public data, but logs stay short).

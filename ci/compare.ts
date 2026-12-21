@@ -20,6 +20,10 @@
  * - D3: `cardinality` for Java's `stoichiometry`, on an arc's child glyph.
  * - D4: a measured width (a compartment's label box, a unit of information's box), only
  *   with --bulk, which is for the published bulk file.
+ * - D7: an id Java repeats, which ours writes once as Java does and then in its unique form
+ *   (a port `reactionVertex_{dbId}_{id}.1` for `reactionVertex_{dbId}.1`, a cardinality
+ *   `…_{node id}_{edge id}` for Java's), only where Java's document holds Java's id more
+ *   than once. The arcs that meet a renamed port are compared as if it had Java's id.
  *
  * Anything else, a missing or extra id or file included, is undeclared. Exit status: 0 if
  * nothing is undeclared, 1 otherwise, 2 for input that cannot be read.
@@ -38,9 +42,9 @@ import {
   type Segment,
 } from '../src/layout.ts';
 
-export type Kind = 'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 'undeclared';
+export type Kind = 'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 'D7' | 'undeclared';
 
-export const KINDS: readonly Kind[] = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'undeclared'];
+export const KINDS: readonly Kind[] = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'undeclared'];
 
 export interface Difference {
   readonly kind: Kind;
@@ -461,10 +465,75 @@ class Comparison {
   }
 }
 
+/** Every id in a document: glyphs, their child glyphs and ports, arcs and their glyphs. */
+function idsOf(file: SbgnFile): string[] {
+  const of = (g: SbgnGlyph): string[] => [
+    g.id,
+    ...g.ports.map((port) => port.id),
+    ...g.glyphs.flatMap(of),
+  ];
+  return [...file.glyphs.flatMap(of), ...file.arcs.flatMap((a) => [a.id, ...a.glyphs.flatMap(of)])];
+}
+
+/** The id Java writes for one of ours in D7's unique form, or undefined. */
+function d7JavaId(id: string): string | undefined {
+  const port = /^(reactionVertex_\d+)_\d+(\.[12])$/.exec(id);
+  if (port !== null) return `${port[1] ?? ''}${port[2] ?? ''}`;
+  return /^(Stoichiometry_\d+_[A-Z]+_\d+)_\d+_\d+$/.exec(id)?.[1];
+}
+
+/**
+ * Our document with each of D7's renamed ids given back Java's, where Java's document
+ * repeats that id, ports, cardinalities and the arcs' ends that name the ports; and the
+ * renames made.
+ */
+function undoD7(ours: SbgnFile, java: SbgnFile): { file: SbgnFile; renamed: [string, string][] } {
+  const counts = new Map<string, number>();
+  for (const id of idsOf(java)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const renamed = new Map<string, string>();
+  for (const id of idsOf(ours)) {
+    const javas = d7JavaId(id);
+    if (javas !== undefined && (counts.get(javas) ?? 0) > 1) renamed.set(id, javas);
+  }
+  const to = (id: string): string => renamed.get(id) ?? id;
+  const glyph = (g: SbgnGlyph): SbgnGlyph => ({
+    ...g,
+    id: to(g.id),
+    attributes: { ...g.attributes, ...(g.attributes['id'] === undefined ? {} : { id: to(g.id) }) },
+    glyphs: g.glyphs.map(glyph),
+    ports: g.ports.map((port) => ({
+      id: to(port.id),
+      attributes: { ...port.attributes, id: to(port.id) },
+    })),
+  });
+  const ends = (attributes: Readonly<Record<string, string>>): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(attributes).map(([name, value]) => [
+        name,
+        name === 'source' || name === 'target' ? to(value) : value,
+      ])
+    );
+  return {
+    file: {
+      ...ours,
+      glyphs: ours.glyphs.map(glyph),
+      arcs: ours.arcs.map((a) => ({
+        ...a,
+        attributes: ends(a.attributes),
+        glyphs: a.glyphs.map(glyph),
+      })),
+    },
+    renamed: [...renamed],
+  };
+}
+
 /** Every difference between our document and Java's, each with its kind. */
 export function compareDocuments(ours: string, java: string, options: Options = {}): Difference[] {
   const comparison = new Comparison(options);
-  comparison.document(readSbgn(ours, 'ours'), readSbgn(java, "Java's"));
+  const javas = readSbgn(java, "Java's");
+  const { file, renamed } = undoD7(readSbgn(ours, 'ours'), javas);
+  for (const [id, javaId] of renamed) comparison.add('D7', id, 'id', id, javaId);
+  comparison.document(file, javas);
   return comparison.differences;
 }
 

@@ -62,20 +62,21 @@ the document in node order, as Java's does, counting only the attachments of nod
 are written: a faded-out or crossed-out node's attachments take no number.
 
 **Validation:** every arc has a start and an end, or the conversion fails naming it; ids
-are unique in the document, or it fails naming the repeat (Java would write it; release 98
-has none); a label with a character XML 1.0 cannot hold is refused naming its glyph (Java
+are unique in the document once D7 has renamed the ids Java would repeat, or it fails
+naming the repeat; a label with a character XML 1.0 cannot hold is refused naming its glyph (Java
 writes it, and no parser reads the file).
 
 ## Declared difference (comparison)
 
-| Kind | What may differ                                                                              | Where it comes from |
-| ---- | -------------------------------------------------------------------------------------------- | ------------------- |
-| D1   | order of glyphs and arcs                                                                     | research R3.1       |
-| D2   | points of arcs of an edge with an OUTPUT, as Java's reversal would give                      | R3.2                |
-| D3   | `stoichiometry` → `cardinality`                                                              | R3.4                |
-| D4   | label box widths; only in bulk mode, against the published bulk file                         | R3.3                |
-| D5   | an OUTPUT with its own segments: start and end swapped, nexts identical                      | R3.5                |
-| D6   | an OUTPUT without its own segments: start and end from the output port to the backbone's end | R3.6                |
+| Kind | What may differ                                                                                   | Where it comes from |
+| ---- | ------------------------------------------------------------------------------------------------- | ------------------- |
+| D1   | order of glyphs and arcs                                                                          | research R3.1       |
+| D2   | points of arcs of an edge with an OUTPUT, as Java's reversal would give                           | R3.2                |
+| D3   | `stoichiometry` → `cardinality`                                                                   | R3.4                |
+| D4   | label box widths; only in bulk mode, against the published bulk file                              | R3.3                |
+| D5   | an OUTPUT with its own segments: start and end swapped, nexts identical                           | R3.5                |
+| D6   | an OUTPUT without its own segments: start and end from the output port to the backbone's end      | R3.6                |
+| D7   | an id Java repeats (a reaction's ports, a cardinality) written in its unique form after the first | spec FR-003         |
 
 **The rule for points (D2, D5, D6):** Java's points must equal one of Java's possible
 readings recomputed from the layout (the backbone as given or reversed when the arc starts,

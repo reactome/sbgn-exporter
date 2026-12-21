@@ -167,9 +167,11 @@ whole bulk file of a release once, against the libSBGN schema the files declare.
 ### Edge Cases
 
 - **A reaction drawn twice on one diagram:** Java names a reaction's two ports by the
-  reaction's dbId alone, so a second drawing would repeat their ids. No release 98 file
-  has a repeated id; the exporter keeps Java's names, and the validation catches a repeat
-  if one ever appears.
+  reaction's dbId alone, so a second drawing repeats their ids; an entity drawn twice on
+  one reaction repeats its cardinality's id the same way. No release 98 file has a
+  repeated id; release 99 has five, all chicken (inferred) pathways. The exporter keeps
+  Java's names the first time and gives a repeat its layout ids (D7); the validation
+  still refuses any other repeat.
 - **Faded-out or crossed-out objects** (a disease diagram's normal reactions, a crossed-out
   entity): Java leaves out a node that has either mark and an edge that is faded out, and
   arcs to those; the exporter does the same. Compartments are always written.
@@ -226,7 +228,13 @@ whole bulk file of a release once, against the libSBGN schema the files declare.
     second segment leads away from the reaction only on a line of one or two segments.
     Ours run along the reaction's line from its output port to its end, at the product:
     from the last segment that touches the reaction's shape to the line's last segment
-    (research R3.6). D5 does not apply to them.
+    (research R3.6). D5 does not apply to them;
+  - **D7, ids Java would repeat are written once:** a reaction drawn a second time on one
+    diagram has ports `reactionVertex_{dbId}_{id}.1` and `.2`, as its glyph's id, and a
+    cardinality whose id Java has already written has
+    `Stoichiometry_{entity dbId}_{type}_{reaction dbId}_{node id}_{edge id}`; the first
+    keeps Java's id. Java's repeats break libSBGN 0.2's schema (`xs:ID`) and leave an
+    arc's port ambiguous.
 
   How D2, D5 and D6 compose, and how the comparison checks them, is research R3.7. D4, D5,
   D6 and the bulk file's species (FR-013) were decided by the user on 6 Nov 2026 (see
@@ -345,6 +353,12 @@ Decided by the user on 6 Nov 2026:
   along the reaction's output segment to the product, not as the single point Java
   writes. Stated in terms of the layout (research R3.6): along the reaction's line from
   the last segment touching the reaction's shape to the line's end.
+
+- **D7, made as an obvious bug (constitution II) on 21 Dec 2026:** release 99's chicken
+  diagrams R-GGA-157579, R-GGA-166058, R-GGA-168164, R-GGA-168928 and R-GGA-202403 hold
+  a reaction or an entity drawn twice, which the exporter refused, so the website answered
+  a 500 where Java writes a file with repeated ids. Only the repeats are renamed, so a file
+  without one is unchanged; giving every port its glyph's id is #51, a team decision.
 
 ## Assumptions
 

@@ -180,7 +180,8 @@ same pathway in the same release.
    change of points is undeclared, with or without the layout.
 
 No other kind of difference was seen between the two files: classes, ids, labels, boxes
-and ports are identical. Release 98 has no repeated ids and no arc without points.
+and ports are identical. Release 98 has no repeated ids and no arc without points
+(release 99 has repeated ids in five chicken diagrams: D7, spec FR-003).
 
 **Not yet checked: the bulk file's text encoding.** diagram-exporter's command line reads
 each diagram file with `Charset.defaultCharset()` (Main.java:258), so on a machine whose
@@ -188,7 +189,8 @@ default is not UTF-8, names outside ASCII would be misread. The bulk file has 13
 labels. Before SC-001 they are checked against the diagram files' names (task T034); a
 mismatch is brought to the user as a candidate declared difference, not fixed silently.
 
-**Decision:** D1 (a fixed order) to D6 are the declared differences (spec FR-003).
+**Decision:** D1 (a fixed order) to D6 are the declared differences (spec FR-003); D7,
+ids Java would repeat, was added on 21 Dec 2026.
 Everything else matches Java byte for byte once order is set aside.
 
 ## R4. Writing as libSBGN 0.2 writes
@@ -363,7 +365,7 @@ site after the switch, with a pathway that has compartments and modifications (N
 A program in this repository, `ci/compare.ts`, parses two documents and compares glyph by
 glyph and arc by arc, by id: class, label, boxes, ports, child glyphs, source, target and
 points. Attribute values are compared as the strings written, never as numbers, since
-FR-005 is about bytes: `48.0` and `48` differ. Each difference is given a kind: D1 to D6
+FR-005 is about bytes: `48.0` and `48` differ. Each difference is given a kind: D1 to D7
 when it is explained by a declared difference, "undeclared" otherwise. It fails on any
 undeclared one.
 
